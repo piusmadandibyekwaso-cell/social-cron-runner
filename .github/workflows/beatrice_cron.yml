@@ -1,0 +1,70 @@
+name: Beatrice Autonomous Growth Engine
+
+on:
+  # Triggered exclusively via cron-job.org API or manual button
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-beatrice:
+    name: Execute Autonomous Growth Cycle
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          repository: piusmadandibyekwaso-cell/AfriWager
+          token: ${{ secrets.AFRI_REPO_TOKEN }}
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: |
+          npm install puppeteer-core resend @supabase/supabase-js ws
+
+      - name: Install Google Chrome for Headless Card Capture
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y google-chrome-stable
+
+      - name: Execute Beatrice Autonomous Runner
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BUFFER_ACCESS_TOKEN: ${{ secrets.BUFFER_ACCESS_TOKEN }}
+          BEATRICE_WHATSAPP_PHONE: ${{ secrets.BEATRICE_WHATSAPP_PHONE }}
+          BEATRICE_WHATSAPP_API_KEY: ${{ secrets.BEATRICE_WHATSAPP_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          OUTREACH_TEST_EMAIL: ${{ secrets.OUTREACH_TEST_EMAIL }}
+          NEXT_PUBLIC_PRIVY_APP_ID: ${{ secrets.NEXT_PUBLIC_PRIVY_APP_ID }}
+          PRIVY_APP_SECRET: ${{ secrets.PRIVY_APP_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PUPPETEER_EXECUTABLE_PATH: '/usr/bin/google-chrome'
+        run: |
+          node beatrice/beatrice_runner.js
+
+      - name: Persist Beatrice State Memory
+        run: |
+          git config --global user.name "Pius Madandi"
+          git config --global user.email "piusmadandibyekwaso@gmail.com"
+          git add beatrice/beatrice_state.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore(beatrice): update memory state [skip ci] [skip vercel]"
+            # Discard untracked or unstaged modifications (e.g. from npm install or card capture)
+            git checkout -- .
+            git clean -fd
+            for i in 1 2 3; do
+              echo "Pushing state memory attempt $i..."
+              git pull --rebase origin main && git push origin main && break || (echo "Push attempt $i failed, waiting 5s to retry..." && sleep 5)
+            done
+          fi
