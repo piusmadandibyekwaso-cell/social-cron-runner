@@ -1,0 +1,43 @@
+name: Beatrice Autonomous Resolution Sentinel
+
+on:
+  # Triggered exclusively via cron-job.org API or manual button
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run-sentinel:
+    name: Monitor Closing Markets & Verify Oracle Outcomes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          repository: piusmadandibyekwaso-cell/AfriWager
+          token: ${{ secrets.AFRI_REPO_TOKEN }}
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: |
+          npm install resend @supabase/supabase-js ws
+
+      - name: Execute Beatrice Sentinel Watchdog
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BEATRICE_WHATSAPP_PHONE: ${{ secrets.BEATRICE_WHATSAPP_PHONE }}
+          BEATRICE_WHATSAPP_API_KEY: ${{ secrets.BEATRICE_WHATSAPP_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node beatrice/beatrice_sentinel.js
